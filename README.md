@@ -59,7 +59,7 @@
 
 Если вы нашли ошибку, пожалуйста:
 
-1. Проверьте, что ошибка не была уже сообщена в [Issues](https://github.com/yourusername/InterruptManagerTWW/issues)
+1. Проверьте, что ошибка не была уже сообщена в [Issues](https://github.com/Sancossi/InterruptManagerTWW/issues)
 2. Создайте новый Issue с подробным описанием проблемы
 3. Укажите версию аддона и игры
 4. Приложите скриншоты если возможно
