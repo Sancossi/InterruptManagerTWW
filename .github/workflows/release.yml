@@ -1,0 +1,81 @@
+name: Create Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g., v1.72)'
+        required: true
+        type: string
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Get version from tag
+      id: get_version
+      run: |
+        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          echo "VERSION=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          echo "VERSION_NUMBER=${{ github.event.inputs.version }}" | sed 's/v//' >> $GITHUB_OUTPUT
+        else
+          echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          echo "VERSION_NUMBER=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+        fi
+    
+    - name: Update TOC version
+      run: |
+        sed -i "s/## Version: .*/## Version: ${{ steps.get_version.outputs.VERSION_NUMBER }}/" InterruptManager/InterruptManager.toc
+        
+    - name: Create addon archive
+      run: |
+        mkdir -p release
+        cd InterruptManager
+        zip -r ../release/InterruptManager-${{ steps.get_version.outputs.VERSION }}.zip .
+        
+    - name: Read changelog
+      id: changelog
+      run: |
+        if [ -f CHANGELOG.md ]; then
+          # Извлекаем раздел для текущей версии из CHANGELOG.md
+          awk '/^## \[${{ steps.get_version.outputs.VERSION_NUMBER }}\]/{flag=1; next} /^## \[/{flag=0} flag' CHANGELOG.md > release_notes.txt
+          if [ ! -s release_notes.txt ]; then
+            echo "Релиз ${{ steps.get_version.outputs.VERSION }}" > release_notes.txt
+            echo "" >> release_notes.txt
+            echo "Последние изменения и улучшения аддона InterruptManager." >> release_notes.txt
+          fi
+        else
+          echo "Релиз ${{ steps.get_version.outputs.VERSION }}" > release_notes.txt
+          echo "" >> release_notes.txt
+          echo "Последние изменения и улучшения аддона InterruptManager." >> release_notes.txt
+        fi
+        
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        tag_name: ${{ steps.get_version.outputs.VERSION }}
+        name: InterruptManager ${{ steps.get_version.outputs.VERSION }}
+        body_path: release_notes.txt
+        files: |
+          release/InterruptManager-${{ steps.get_version.outputs.VERSION }}.zip
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: Update repository with new version
+      if: github.event_name == 'workflow_dispatch'
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add InterruptManager/InterruptManager.toc
+        git diff --staged --quiet || git commit -m "Update version to ${{ steps.get_version.outputs.VERSION_NUMBER }}"
+        git tag ${{ steps.get_version.outputs.VERSION }}
+        git push origin HEAD --tags 

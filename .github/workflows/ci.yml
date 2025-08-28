@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Validate TOC file
+      run: |
+        echo "Проверка структуры TOC файла..."
+        if [ ! -f "InterruptManager/InterruptManager.toc" ]; then
+          echo "Ошибка: TOC файл не найден!"
+          exit 1
+        fi
+        
+        # Проверяем обязательные поля
+        if ! grep -q "## Interface:" InterruptManager/InterruptManager.toc; then
+          echo "Ошибка: Отсутствует поле Interface в TOC файле!"
+          exit 1
+        fi
+        
+        if ! grep -q "## Title:" InterruptManager/InterruptManager.toc; then
+          echo "Ошибка: Отсутствует поле Title в TOC файле!"
+          exit 1
+        fi
+        
+        if ! grep -q "## Version:" InterruptManager/InterruptManager.toc; then
+          echo "Ошибка: Отсутствует поле Version в TOC файле!"
+          exit 1
+        fi
+        
+        echo "TOC файл валиден ✓"
+        
+    - name: Check Lua syntax
+      run: |
+        echo "Проверка синтаксиса Lua файлов..."
+        sudo apt-get update
+        sudo apt-get install -y lua5.3
+        
+        for file in InterruptManager/*.lua; do
+          if [ -f "$file" ]; then
+            echo "Проверка $file..."
+            if ! lua5.3 -p "$file" > /dev/null 2>&1; then
+              echo "Ошибка синтаксиса в файле: $file"
+              lua5.3 -p "$file"
+              exit 1
+            fi
+          fi
+        done
+        
+        echo "Все Lua файлы прошли проверку синтаксиса ✓"
+        
+    - name: Validate file structure
+      run: |
+        echo "Проверка структуры файлов аддона..."
+        
+        # Проверяем наличие основных файлов
+        required_files=("InterruptManager/InterruptManager.toc" "InterruptManager/core.lua")
+        
+        for file in "${required_files[@]}"; do
+          if [ ! -f "$file" ]; then
+            echo "Ошибка: Отсутствует обязательный файл: $file"
+            exit 1
+          fi
+        done
+        
+        echo "Структура файлов корректна ✓"
+        
+    - name: Check file encoding
+      run: |
+        echo "Проверка кодировки файлов..."
+        
+        # Проверяем, что все текстовые файлы имеют правильную кодировку
+        find InterruptManager -name "*.lua" -o -name "*.toc" -o -name "*.xml" | while read file; do
+          if ! file "$file" | grep -q "UTF-8\|ASCII"; then
+            echo "Предупреждение: Файл $file может иметь неправильную кодировку"
+            file "$file"
+          fi
+        done
+        
+        echo "Проверка кодировки завершена ✓" 
